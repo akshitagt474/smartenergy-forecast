@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>SmartEnergy Forecast - Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0f172a; color:#e6eef8; padding:20px; }
+    .card { background:#06132a; padding:16px; border-radius:8px; max-width:900px; margin:auto; }
+    input, select, button { padding:8px; margin:6px 0; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h2>SmartEnergy Forecast (Demo)</h2>
+  <input type="file" id="file" accept=".csv"/><br/>
+  <label>Range:</label>
+  <select id="range"><option value="24h">Next 24</option><option value="7d">Next 7</option></select><br/>
+  <button id="send">Upload & Predict</button>
+  <p id="msg"></p>
+  <canvas id="chart" width="800" height="300"></canvas>
+  <a id="dl" href="#" download="forecast.csv" style="display:inline-block;margin-top:10px;color:#0f172a;background:#7ce99a;padding:8px;border-radius:6px;text-decoration:none">Download CSV</a>
+</div>
+<script>
+  document.getElementById('send').onclick = async () => {
+    const f = document.getElementById('file').files[0];
+    if(!f){ alert('Choose CSV'); return; }
+    const range = document.getElementById('range').value;
+    const fd = new FormData();
+    fd.append('file', f);
+    fd.append('range', range);
+    document.getElementById('msg').textContent = 'Uploading...';
+    try {
+      const res = await fetch('http://127.0.0.1:8000/predict', { method:'POST', body: fd });
+      if(!res.ok){ const t = await res.text(); throw new Error(t || res.statusText); }
+      const data = await res.json();
+      document.getElementById('msg').textContent = 'Done. Showing chart.';
+      const preds = data.predictions;
+      const labels = preds.map(p => new Date(p.timestamp).toLocaleString());
+      const vals = preds.map(p => Number(p.predicted.toFixed(3)));
+      // build CSV and attach download
+      const csv = 'timestamp,predicted\n' + preds.map(p=>`${p.timestamp},${p.predicted}`).join('\n');
+      document.getElementById('dl').href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      const ctx = document.getElementById('chart').getContext('2d');
+      if(window._chart) { window._chart.destroy(); }
+      window._chart = new Chart(ctx, {
+        type:'line',
+        data:{ labels, datasets:[{ label:'Predicted (kWh)', data: vals, borderWidth:2 }]},
+        options:{ responsive:true, scales:{ y:{ title:{ display:true, text:'kWh' }}}}
+      });
+    } catch (err){
+      document.getElementById('msg').textContent = 'Error: ' + err.message;
+    }
+  }
+</script>
+</body>
+</html>
