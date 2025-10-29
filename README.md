@@ -1,5 +1,4 @@
-# SmartEnergy Forecast (Ready-made)
-This package contains a ready-made project for the SmartEnergy Forecast app.
+# SmartEnergy Forecast 
 
 ## Contents
 - backend/: FastAPI backend with LSTM model training/prediction + example CSV
