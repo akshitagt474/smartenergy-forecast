@@ -1,4 +1,23 @@
 # SmartEnergy Forecast 
+SmartEnergy Forecast is an AI-powered web application that predicts future household energy consumption using deep learning (LSTM).
+Users can upload their historical energy usage data (CSV format), and the system forecasts hourly or daily energy demand for the next few days — helping optimize power usage and improve energy efficiency.
+
+## Features
+Upload CSV data: Accepts time-series energy usage files with timestamps and kWh readings.
+
+AI Forecasting Model: LSTM-based model trained on user data to predict upcoming consumption trends.
+
+Interactive Visualization: Compares past and predicted energy consumption on a dynamic chart.
+
+Flexible Forecast Range: Predict the next 24 hours or the next 7 days.
+
+Performance Metrics: Displays MAE, RMSE, and average predicted usage.
+
+Download Results: Export forecasted data as a CSV file.
+
+Clean UI: Built with React + TailwindCSS for a modern dashboard experience.
+
+Backend: FastAPI + TensorFlow + Pandas handle the ML pipeline and API endpoints.
 
 ## Contents
 - backend/: FastAPI backend with LSTM model training/prediction + example CSV
