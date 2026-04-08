@@ -1,0 +1,11 @@
+/* stylelint-disable at-rule-no-unknown */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  background-color: #020617; /* Slate-950 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-float-smoothing: grayscale;
+}

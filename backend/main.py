@@ -1,64 +1,42 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, File, UploadFile, Form, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 import pandas as pd
 import io
-from utils import load_csv
-from model import train_or_load, forecast
-from sklearn.metrics import mean_absolute_error, mean_squared_error
+from app.utils import load_csv
+from app.services.forecaster import predict_energy
+import traceback
 
-app = FastAPI(title="SmartEnergy Forecast API")
+app = FastAPI(title="SmartEnergy Pro API")
 
-@app.post("/upload")
-async def upload_csv(file: UploadFile = File(...)):
-    if not file.filename.endswith(".csv"):
-        raise HTTPException(status_code=400, detail="Only CSV files are supported.")
-    contents = await file.read()
-    try:
-        df = load_csv(io.BytesIO(contents))
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    sample = df.head(20).to_dict(orient='records')
-    stats = {"start": str(df['timestamp'].min()), "end": str(df['timestamp'].max()), "count": len(df)}
-    return {"preview": sample, "stats": stats}
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.post("/predict")
-async def predict(file: UploadFile = File(...), range: str = Form("24h"), retrain: bool = Form(False)):
+async def predict(
+    file: UploadFile = File(...), 
+    range_type: str = Form("24h"), 
+    retrain: bool = Form(False)
+):
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(status_code=400, detail="File must be a CSV")
+    
     contents = await file.read()
     try:
         df = load_csv(io.BytesIO(contents))
+        horizon = 24 if range_type == "24h" else 168
+        
+        # Call the service layer
+        result = predict_energy(df, horizon=horizon, retrain=retrain)
+        return result
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    seq_len = 24
-    model, scaler, seq_len = train_or_load(df, seq_len=seq_len, retrain=retrain)
-    horizon = 24 if range in ["24h","24"] else 7
-    recent_vals = df['value'].values[-seq_len:]
-    preds = forecast(model, scaler, recent_vals, horizon=horizon, seq_len=seq_len)
-    last_ts = df['timestamp'].iloc[-1]
-    mean_diff = df['timestamp'].diff().dropna().dt.total_seconds().mean()
-    if mean_diff <= 3600:
-        periods = pd.date_range(start=last_ts + pd.Timedelta(hours=1), periods=horizon, freq='H')
-    else:
-        periods = pd.date_range(start=last_ts + pd.Timedelta(days=1), periods=horizon, freq='D')
-    pred_df = pd.DataFrame({ "timestamp": periods, "predicted": preds })
-    metrics = {"mae": None, "rmse": None}
-    try:
-        N = min(len(preds), len(df)//4)
-        if N >= 5:
-            back_preds = []
-            for i in range(N):
-                window = df['value'].values[i: i + seq_len]
-                p = forecast(model, scaler, window, horizon=1, seq_len=seq_len)
-                back_preds.append(p[0])
-            actual = df['value'].values[seq_len:seq_len+len(back_preds)]
-            metrics['mae'] = float(mean_absolute_error(actual, back_preds))
-            metrics['rmse'] = float(mean_squared_error(actual, back_preds, squared=False))
-    except Exception:
-        pass
-    response = {
-        "predictions": pred_df.to_dict(orient='records'),
-        "metrics": metrics,
-        "avg_predicted_usage": float(pred_df['predicted'].mean()),
-        "peak_hour": str(pred_df.loc[pred_df['predicted'].idxmax(), 'timestamp'])
-    }
-    return JSONResponse(content=response)
-
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
